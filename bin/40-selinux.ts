@@ -12,6 +12,7 @@
 
 import { $ } from "bun"
 import { exists, have, isDir, label, root } from "./_lib.ts"
+import { caddyBindPorts, systemdEnvironmentFiles } from "./_selinux-config.ts"
 
 root()
 
@@ -104,14 +105,9 @@ console.log("  (without it caddy cannot reach Let's Encrypt, so no certificates)
 // Only the ports caddy BINDS: those in a site address, not the reverse_proxy targets and not the numbers inside IP addresses.
 const CADDYFILE = "/var/www/Caddyfile"
 if (exists(CADDYFILE)) {
-	const ports = new Set<number>([80, 443])
-	for (const line of (await Bun.file(CADDYFILE).text()).split("\n")) {
-		if (!/^\s*(https?:\/\/)?[^\s]*:\d{2,5}\s*\{/.test(line)) continue
-		for (const m of line.matchAll(/:(\d{2,5})/g)) ports.add(Number(m[1]))
-	}
-
+	const ports = caddyBindPorts(await Bun.file(CADDYFILE).text())
 	const labelled = (await $`semanage port -l`.nothrow().quiet()).stdout.toString()
-	for (const p of [...ports].toSorted((a, b) => a - b)) {
+	for (const p of ports) {
 		const already = labelled
 			.split("\n")
 			.filter(l => l.startsWith("http_port_t"))
@@ -129,16 +125,10 @@ if (exists(CADDYFILE)) {
 
 console.log("\n== 4. the files systemd reads itself: etc_t ==")
 // Every EnvironmentFile the installed units name, including the ones under /etc: /etc/caddy/netlify.env picks up httpd_sys_content_t from the policy for that directory, and that is the label that silently stopped the Netlify token reaching caddy.
-const envFiles = new Set<string>()
-for await (const unit of new Bun.Glob("*.service").scan({ cwd: "/etc/systemd/system" })) {
-	const text = await Bun.file(`/etc/systemd/system/${unit}`).text()
-	for (const m of text.matchAll(/^EnvironmentFile=-?(.*)$/gm)) {
-		const value = m[1]
-		if (!value) continue
-		for (const p of value.trim().split(/\s+/)) if (p.startsWith("/")) envFiles.add(p)
-	}
-}
-for (const p of [...envFiles].toSorted()) await labelFile(p, "etc_t")
+const unitContents: string[] = []
+for await (const unit of new Bun.Glob("*.service").scan({ cwd: "/etc/systemd/system" }))
+	unitContents.push(await Bun.file(`/etc/systemd/system/${unit}`).text())
+for (const path of systemdEnvironmentFiles(unitContents)) await labelFile(path, "etc_t")
 
 console.log("\n== 5. what caddy serves: httpd_sys_content_t ==")
 await labelFile(CADDYFILE, "httpd_sys_content_t")
