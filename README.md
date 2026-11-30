@@ -104,7 +104,8 @@ The value is elsewhere:
   escaped argument. The shell versions were full of `"$var"` and the
   occasional forgotten quote.
 * **One place for the shared parts.** `bin/_lib.ts` holds the root check,
-  section headings, aligned output and the hidden-input prompt.
+  section headings, aligned output and the hidden-input prompt. The unit
+  inventory shared by the status and reboot checks lives in `bin/_units.ts`.
 
 The cost is anything that was a shell pipeline. `lint-vars` grew the most
 because a script about shell quoting has to reimplement that quoting in
