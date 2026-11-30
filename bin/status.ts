@@ -8,24 +8,7 @@
 
 import { $ } from "bun"
 import { exists, REPO } from "./_lib.ts"
-
-const UNITS = [
-	"radicle-node.service",
-	"bitcoind.service",
-	"lnd.service",
-	"lnbits.service",
-	"albyhub.service",
-	"radicle-httpd.service",
-	"peaks.service",
-	"mercury-core.service",
-	"defector.service",
-	"coputer-gateway@coputer.heliodex.cf.service",
-	"coputer-wallflower@coputer.heliodex.cf.service",
-	"coputer-litecode.service",
-	"paper@LHCRJpaper.service",
-	"urbit.service",
-	"caddy.service",
-]
+import { CHECKED_UNITS } from "./_units.ts"
 
 // Everything goes to the file and to the terminal. The shell version redirected stdout into the file and printed nothing.
 const out: string[] = []
@@ -51,7 +34,7 @@ log(`# server status at ${new Date().toISOString()}`)
 section("SUMMARY")
 log(`${"UNIT".padEnd(48)} ${"ACTIVE".padEnd(12)} ${"ENABLED".padEnd(12)} RESTARTS`)
 
-for (const unit of UNITS) {
+for (const unit of CHECKED_UNITS) {
 	const active = await stateOf(unit)
 	const enabled = await enabledOf(unit)
 	const restarts =
@@ -80,7 +63,7 @@ const wants = wantsDir
 log(wants.length > 0 ? wants.join("\n") : "(none)")
 
 section("PER-UNIT DETAIL")
-for (const unit of UNITS) {
+for (const unit of CHECKED_UNITS) {
 	log(`\n########## ${unit} ##########`)
 
 	const show =

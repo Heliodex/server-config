@@ -11,26 +11,9 @@
 
 import { $ } from "bun"
 import { exists, REPO, root } from "./_lib.ts"
+import { CHECKED_UNITS } from "./_units.ts"
 
 root()
-
-const UNITS = [
-	"radicle-node.service",
-	"bitcoind.service",
-	"lnd.service",
-	"lnbits.service",
-	"albyhub.service",
-	"radicle-httpd.service",
-	"peaks.service",
-	"mercury-core.service",
-	"defector.service",
-	"coputer-gateway@coputer.heliodex.cf.service",
-	"coputer-wallflower@coputer.heliodex.cf.service",
-	"coputer-litecode.service",
-	"paper@LHCRJpaper.service",
-	"urbit.service",
-	"caddy.service",
-]
 
 const out: string[] = []
 const log = (line = "") => {
@@ -100,7 +83,7 @@ section("EVERY UNIT: ENABLED AND ACTIVE")
 log(`${"UNIT".padEnd(48)} ${"ACTIVE".padEnd(12)} ${"ENABLED".padEnd(10)} RESTARTS`)
 
 const notActive: string[] = []
-for (const unit of UNITS) {
+for (const unit of CHECKED_UNITS) {
 	const active = await stateOf(unit)
 	const enabled = (await $`systemctl is-enabled ${unit}`.nothrow().quiet()).stdout.toString().trim() || "unknown"
 	const restarts = (await $`systemctl show ${unit} -p NRestarts --value`.nothrow().quiet()).stdout.toString().trim()
