@@ -14,6 +14,7 @@
 
 import { readFile } from "node:fs/promises"
 import net from "node:net"
+import { encodePacket, PacketReader } from "./rcon-protocol.ts"
 
 const host = process.argv[2] ?? "127.0.0.1"
 const port = Number(process.argv[3] ?? 25575)
@@ -27,85 +28,11 @@ if (!passwordFile) {
 
 const password = (await readFile(passwordFile, "utf8")).trim()
 
-/** A reply from the server: an id and a packet type, with the body ignored. */
-interface Packet {
-	id: number
-	type: number
-}
-
-// RCON packet:
-//   int32 length  - size of everything after this field
-//   int32 id
-//   int32 type     - 3 = auth, 2 = exec command
-//   body          - null-terminated UTF-8 plus one padding null
-// so length = 4 (id) + 4 (type) + strlen + 2 (the two nulls).
-function encode(id: number, type: number, body: string): Buffer {
-	const text = Buffer.from(body, "utf8")
-	const length = text.length + 10
-	const buf = Buffer.alloc(length + 4)
-	buf.writeInt32LE(length, 0)
-	buf.writeInt32LE(id, 4)
-	buf.writeInt32LE(type, 8)
-	text.copy(buf, 12)
-	buf[12 + text.length] = 0
-	buf[12 + text.length + 1] = 0
-	return buf
-}
-
-// Types
+// RCON packet types
 const AUTH = 3
 const AUTH_RESPONSE = 2
 const EXEC_COMMAND = 2
 const RESPONSE_VALUE = 0
-
-/** Buffers whatever arrives, so exact byte counts can be pulled from it. */
-class Reader {
-	private buf = Buffer.alloc(0)
-	private waiter: (() => void) | null = null
-	private ended = false
-
-	constructor(sock: net.Socket) {
-		sock.on("data", (chunk: Buffer) => {
-			this.buf = Buffer.concat([this.buf, chunk])
-			this.wake()
-		})
-		sock.on("end", () => {
-			this.ended = true
-			this.wake()
-		})
-		sock.on("error", () => {
-			this.ended = true
-			this.wake()
-		})
-	}
-
-	private wake(): void {
-		if (this.waiter) {
-			const w = this.waiter
-			this.waiter = null
-			w()
-		}
-	}
-
-	async exact(n: number): Promise<Buffer> {
-		while (this.buf.length < n) {
-			if (this.ended) throw new Error("connection closed")
-			await new Promise<void>(resolve => {
-				this.waiter = resolve
-			})
-		}
-		const out = this.buf.subarray(0, n)
-		this.buf = this.buf.subarray(n)
-		return out
-	}
-
-	async packet(): Promise<Packet> {
-		const length = (await this.exact(4)).readInt32LE(0)
-		if (length < 10 || length > 1024 * 1024) throw new Error(`bad packet length ${length}`)
-		const body = await this.exact(length)
-		return { id: body.readInt32LE(0), type: body.readInt32LE(4) }
-	}
-}
 
 const sock = net.connect({ host, port })
 sock.setTimeout(15000)
@@ -117,11 +44,11 @@ try {
 		sock.once("timeout", () => reject(new Error("connection timed out")))
 	})
 
-	const reader = new Reader(sock)
+	const reader = new PacketReader(sock)
 
 	// Auth. The server replies with the same id on success, -1 on failure.
 	// It may send a value packet first, so skip those.
-	sock.write(encode(1, AUTH, password))
+	sock.write(encodePacket(1, AUTH, password))
 
 	let auth = await reader.packet()
 	while (auth.type !== AUTH_RESPONSE) {
@@ -135,7 +62,7 @@ try {
 	}
 
 	// Execute the command. The server answers with a value packet.
-	sock.write(encode(2, EXEC_COMMAND, command))
+	sock.write(encodePacket(2, EXEC_COMMAND, command))
 	await reader.packet()
 
 	console.log(`mc-rcon: '${command}' sent`)
