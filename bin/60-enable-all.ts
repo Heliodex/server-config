@@ -7,26 +7,9 @@
 
 import { $ } from "bun"
 import { root, section } from "./_lib.ts"
+import { START_ORDER } from "./_units.ts"
 
 root()
-
-const UNITS = [
-	"radicle-node.service",
-	"bitcoind.service",
-	"lnd.service",
-	"lnbits.service",
-	"albyhub.service",
-	"radicle-httpd.service",
-	"peaks.service",
-	"mercury-core.service",
-	"defector.service",
-	"coputer-litecode.service",
-	"coputer-gateway@coputer.heliodex.cf.service",
-	"coputer-wallflower@coputer.heliodex.cf.service",
-	"paper@LHCRJpaper.service",
-	"urbit.service",
-	"caddy.service",
-]
 
 console.log("== enabling and starting ==")
 
@@ -40,7 +23,7 @@ async function logs(unit: string, indent = "      "): Promise<void> {
 	for (const l of lines) console.log(`${indent}${l}`)
 }
 
-for (const unit of UNITS) {
+for (const unit of START_ORDER) {
 	console.log(`\n--- ${unit} ---`)
 
 	const enabled = await $`systemctl enable ${unit}`.nothrow().quiet()
@@ -76,7 +59,7 @@ for (const unit of UNITS) {
 }
 
 section("RESULT")
-console.log(`running: ${ok} of ${UNITS.length}`)
+console.log(`running: ${ok} of ${START_ORDER.length}`)
 
 if (failed.length > 0) {
 	console.log("not running:")
