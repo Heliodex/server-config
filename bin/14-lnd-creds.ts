@@ -6,6 +6,13 @@
 // The password lives in two readable places: /srv/hdd/.bitcoin/bitcoin.conf on a fuseblk mount where every file is 0777, and on the command line in /usr/sbin/lnd.sh. This moves it to /etc/bitcoin/bitcoin.conf (0640 root:heliodex, on btrfs) which bitcoind reads via -conf, and to ~/.lnd/lnd.conf (0600) which lnd reads automatically.
 
 import { $ } from "bun"
+import {
+	patchBitcoindUnit,
+	redactLndRpcPassword,
+	redactRpcPassword,
+	selectedZmqSettings,
+	stripRpcCredentials,
+} from "./_bitcoin-config.ts"
 import { exists, label, REPO, root, section } from "./_lib.ts"
 
 root()
@@ -45,13 +52,12 @@ if (exists(BITCOINCONF)) {
 	const relevant = lines
 		.map((line, i) => ({ i, line }))
 		.filter(({ line }) => /^(rpcuser|rpcpassword|rpcauth|server|zmq|daemon)=/.test(line))
-		.map(({ line, i }) => `  ${i + 1}:${line.replace(/^(rpcpassword=).*/, "$1<redacted>")}`)
+		.map(({ line, i }) => `  ${i + 1}:${redactRpcPassword(line)}`)
 	if (relevant.length > 0) console.log(relevant.join("\n"))
 }
 
 console.log(`\n--- ${LNDCONF} ---`)
-if (exists(LNDCONF))
-	console.log((await Bun.file(LNDCONF).text()).replaceAll(/^(bitcoind\.rpcpass=).*$/gm, "$1<redacted>"))
+if (exists(LNDCONF)) console.log(redactLndRpcPassword(await Bun.file(LNDCONF).text()))
 else console.log("(absent)")
 
 console.log(`\n--- the unit's ExecStart ---`)
@@ -64,12 +70,7 @@ section(`WRITING ${RPCCONF}`)
 await $`install -d -m 0755 ${RPCDIR}`.nothrow()
 
 // Carry the zmq settings over; they are part of what the datadir config used to provide.
-const zmq = exists(BITCOINCONF)
-	? (await Bun.file(BITCOINCONF).text())
-			.split("\n")
-			.filter(l => /^zmqpub(raw)?(block|tx)=/.test(l))
-			.join("\n")
-	: ""
+const zmq = exists(BITCOINCONF) ? selectedZmqSettings(await Bun.file(BITCOINCONF).text()) : ""
 
 const conf = `# Written by bin/14-lnd-creds.ts on ${new Date().toISOString()}
 #
@@ -94,15 +95,12 @@ if (dirMode !== "755") {
 }
 
 console.log(`  wrote ${RPCCONF}`)
-console.log(conf.replaceAll(/^(rpcpassword=).*$/gm, "$1<redacted>").replaceAll(/^/gm, "    "))
+console.log(redactRpcPassword(conf).replaceAll(/^/gm, "    "))
 
 section("STRIPPING THE CREDENTIALS FROM THE DATADIR CONFIG")
 if (exists(BITCOINCONF)) {
 	await $`cp -a ${BITCOINCONF} ${BITCOINCONF}.bak.${Math.floor(Date.now() / 1000)}`.nothrow()
-	const kept = (await Bun.file(BITCOINCONF).text())
-		.split("\n")
-		.filter(l => !/^(rpcuser|rpcpassword|rpcauth|daemon)=/.test(l))
-		.join("\n")
+	const kept = stripRpcCredentials(await Bun.file(BITCOINCONF).text())
 	await Bun.write(BITCOINCONF, kept)
 	console.log("  removed rpcuser, rpcpassword and daemon from it")
 	console.log("--- what is left ---")
@@ -119,16 +117,14 @@ section(`POINTING THE UNIT AT ${RPCCONF}`)
 const unitText = exists(UNIT) ? await Bun.file(UNIT).text() : ""
 if (unitText.includes("-conf=")) console.log("  the unit already passes -conf")
 else {
-	const patch = (t: string) => t.replace(/^(ExecStart=.*bitcoind)/m, `$1 -conf=${RPCCONF}`)
-
 	if (unitText) {
 		await $`cp -a ${UNIT} ${UNIT}.bak.${Math.floor(Date.now() / 1000)}`.nothrow()
-		await Bun.write(UNIT, patch(unitText))
+		await Bun.write(UNIT, patchBitcoindUnit(unitText, RPCCONF))
 		console.log("  added -conf to the installed unit")
 	}
 	const repoUnit = `${REPO}/systemd/system/bitcoind.service`
 	if (exists(repoUnit) && !(await Bun.file(repoUnit).text()).includes("-conf=")) {
-		await Bun.write(repoUnit, patch(await Bun.file(repoUnit).text()))
+		await Bun.write(repoUnit, patchBitcoindUnit(await Bun.file(repoUnit).text(), RPCCONF))
 		console.log("  added -conf to the repo's unit")
 	}
 	await $`systemctl daemon-reload`.nothrow()

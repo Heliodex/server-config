@@ -1,7 +1,8 @@
 {
 	"scripts": {
 		"lint": "oxlint && biome check",
-		"lint:fix": "oxlint --fix && biome check --fix"
+		"lint:fix": "oxlint --fix && biome check --fix",
+		"test": "bun test"
 	},
 	"dependencies": {},
 	"devDependencies": {

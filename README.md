@@ -121,6 +121,7 @@ git show 3e1e422:bin/40-selinux.sh
 ### Linting
 
 ```bash
+bun test        # isolated unit tests; no server changes
 bun check       # Bun's built-in type checker
 bun lint        # oxlint (type-aware) and biome, warnings count as errors
 bun lint:fix    # apply both fixers
