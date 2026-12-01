@@ -1,4 +1,5 @@
-FROM docker.io/oven/bun:1-debian
+# Pinned rather than the floating 1-debian tag, so a stale local copy can't quietly give us an older Bun (OpenChamber needs 1.4.5+).
+FROM docker.io/oven/bun:1.4.5-debian
 
 # Debian (glibc) rather than Alpine, because OpenCode ships prebuilt platform binaries and the glibc ones are the safe choice.
 RUN apt-get update \
