@@ -129,6 +129,9 @@ RUN mkdir -p /home/bun/.local/share/opencode /home/bun/.config/opencode /home/bu
  && chown -R bun:bun /home/bun /workspace /tmp/opencode \
  && chmod 700 /tmp/opencode
 
+# Wine opens /run/user/<uid> for its server directory and aborts with "free(): invalid pointer" when it is missing, which is the case in a container with no login session. Create it for the runtime user (uid 1000) here, as root, because verify-roc.sh runs as bun and cannot.
+RUN mkdir -p /run/user/1000 && chown bun:bun /run/user/1000 && chmod 700 /run/user/1000
+
 USER bun
 
 # elan with the stable Lean toolchain, so lean and lake work without a first-run download. Projects with their own lean-toolchain file fetch their version on first use.
