@@ -5,7 +5,10 @@
 # The fetcher (RoConstruct's roc/setup.py) runs cl.exe with WINEPATH set to its own bin directory and Common7/IDE, because cl.exe loads DLLs from there. This sets the same, so the check exercises what the tool does. On failure it prints cl.exe's own output instead of just exiting.
 set -u
 
+# Wine keeps its configuration under $HOME and refuses to use /tmp when /tmp isn't owned by this user, so point HOME at the runtime user's home. The prefix is throwaway: remove it on exit.
+export HOME=/home/bun
 export WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all
+trap 'rm -rf /tmp/roc-verify-prefix' EXIT
 
 # A Unix path as a Windows path that Wine maps through Z:
 winpath() {
