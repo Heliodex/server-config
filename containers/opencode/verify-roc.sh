@@ -15,8 +15,10 @@ winpath() {
 check() {
 	cl=$1
 	want=$2
-	if [ ! -x "$cl" ]; then
-		echo "FAILED: $cl is missing or not executable" >&2
+	# Windows .exe files have no Unix execute bit (the build only grants read), and Wine runs them anyway, so only check that the file exists.
+	if [ ! -f "$cl" ]; then
+		echo "FAILED: $cl does not exist. Contents of its directory:" >&2
+		ls -la "$(dirname "$cl")" >&2 2>&1 || echo "(directory missing too)" >&2
 		exit 1
 	fi
 	bin=$(dirname "$cl")
