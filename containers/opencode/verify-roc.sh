@@ -12,7 +12,12 @@ export TMPDIR="$HOME/tmp"
 mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 # The prefix's parent must not be /tmp: Wine refuses to write there, and its error names the directory it tried.
 export WINEPREFIX="$HOME/roc-verify-prefix" WINEDEBUG=-all
-trap 'rm -rf "$WINEPREFIX"' EXIT
+
+# Wine's first run sets up its prefix through an X display, and crashes without one. DISPLAY is :98 here, the same display RoConstruct uses, so start a throwaway X server on it. The build's earlier Xvfb is gone by now.
+Xvfb :98 -screen 0 1024x768x24 >"$TMPDIR/xvfb.log" 2>&1 &
+XVFB_PID=$!
+sleep 3
+trap 'kill "$XVFB_PID" 2>/dev/null; rm -rf "$WINEPREFIX"' EXIT
 
 report_env() {
 	echo "--- environment wine saw (HOME=$HOME, TMPDIR=$TMPDIR, XDG_CONFIG_HOME=$XDG_CONFIG_HOME)" >&2
