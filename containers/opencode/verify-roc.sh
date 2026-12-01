@@ -10,8 +10,9 @@ export HOME=/home/bun
 export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HOME="$HOME/.local/share"
 export TMPDIR="$HOME/tmp"
 mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
-export WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all
-trap 'rm -rf /tmp/roc-verify-prefix' EXIT
+# The prefix's parent must not be /tmp: Wine refuses to write there, and its error names the directory it tried.
+export WINEPREFIX="$HOME/roc-verify-prefix" WINEDEBUG=-all
+trap 'rm -rf "$WINEPREFIX"' EXIT
 
 report_env() {
 	echo "--- environment wine saw (HOME=$HOME, TMPDIR=$TMPDIR, XDG_CONFIG_HOME=$XDG_CONFIG_HOME)" >&2
