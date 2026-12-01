@@ -1,11 +1,53 @@
 #!/bin/sh
-# Check that both old compilers run under Wine and report the expected versions.
-# The Containerfile runs this as the runtime user, after the compilers are installed.
+# Verify the two old compilers in the image. Two checks, with different consequences:
 #
-# The fetcher (RoConstruct's roc/setup.py) runs cl.exe with WINEPATH set to its own bin directory and Common7/IDE, because cl.exe loads DLLs from there. This sets the same, so the check exercises what the tool does.
+# 1. Static (strict). Each cl.exe must contain its own version number and not the other's. This reads the file's UTF-16 version text with `strings -el`, so it needs no Wine. A mismatch fails the build, because it means the wrong compiler is installed.
 #
-# A failed check is reported as a WARNING and the build continues. It does not pass: the output says so, and the summary at the end lists what failed. Turn that back into a build failure by exiting non-zero in the summary.
+# 2. Wine (warning only). Runs cl.exe under Wine the way RoConstruct's fetcher does, with WINEPATH set. Wine crashes in this container, so a failure is reported as a WARNING and the build continues. The output says the check did not pass.
 set -u
+
+RTM="/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Studio 9.0/VC/bin/cl.exe"
+SP1="/opt/roconstruct-tools/vc2008sp1/Microsoft/Visual C++ for Python/9.0/VC/bin/cl.exe"
+RTM_VERSION=15.00.21022
+SP1_VERSION=15.00.30729
+
+# 1. Static check -------------------------------------------------------------
+
+static_failed=""
+
+# static_check FILE WANT OTHER: FILE must contain WANT and must not contain OTHER.
+static_check() {
+	file=$1
+	want=$2
+	other=$3
+	if [ ! -f "$file" ]; then
+		echo "FAILED (static): $file does not exist" >&2
+		static_failed="$static_failed $file"
+		return
+	fi
+	if ! strings -el "$file" | grep -qF "$want"; then
+		echo "FAILED (static): $file does not contain version $want" >&2
+		static_failed="$static_failed $file"
+		return
+	fi
+	if strings -el "$file" | grep -qF "$other"; then
+		echo "FAILED (static): $file contains $other, the other compiler's version" >&2
+		static_failed="$static_failed $file"
+		return
+	fi
+	echo "ok (static): $want in $file"
+}
+
+static_check "$RTM" "$RTM_VERSION" "$SP1_VERSION"
+static_check "$SP1" "$SP1_VERSION" "$RTM_VERSION"
+
+if [ -n "$static_failed" ]; then
+	echo "" >&2
+	echo "The compiler check failed. The wrong compiler, or none, is installed for:$static_failed" >&2
+	exit 1
+fi
+
+# 2. Wine check (warning only) ------------------------------------------------
 
 # Wine refuses to write its configuration to /tmp, which the build user doesn't own. Point HOME, the XDG directories and TMPDIR at the runtime user's home, so nothing Wine writes lands in /tmp.
 export HOME=/home/bun
@@ -13,16 +55,16 @@ export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HO
 export TMPDIR="$HOME/tmp"
 mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 
-# The prefix's parent must not be /tmp: Wine refuses to write there, and its error names the directory it tried. It is throwaway, and removed on exit.
+# The prefix's parent must not be /tmp. It is throwaway, and removed on exit.
 export WINEPREFIX="$HOME/roc-verify-prefix" WINEDEBUG=-all
 
-# Wine's first run sets up its prefix through an X display, and crashes without one. DISPLAY is :98 here, the same display RoConstruct uses, so start a throwaway X server on it.
+# Wine's first run sets up its prefix through an X display. DISPLAY is :98 here, the same display RoConstruct uses, so start a throwaway X server on it.
 Xvfb :98 -screen 0 1024x768x24 >"$TMPDIR/xvfb.log" 2>&1 &
 XVFB_PID=$!
 sleep 3
 trap 'kill "$XVFB_PID" 2>/dev/null; rm -rf "$WINEPREFIX"' EXIT
 
-failed=""
+wine_failed=""
 
 report_env() {
 	echo "--- environment wine saw (HOME=$HOME, TMPDIR=$TMPDIR, XDG_CONFIG_HOME=$XDG_CONFIG_HOME)" >&2
@@ -35,17 +77,10 @@ winpath() {
 	printf 'Z:%s' "$1" | tr '/' '\\'
 }
 
-# check PATH EXPECTED-VERSION. Returns non-zero and records the path in $failed on failure.
-check() {
+# wine_check FILE WANT: run cl.exe under Wine and look for WANT in its output.
+wine_check() {
 	cl=$1
 	want=$2
-	# Windows .exe files have no Unix execute bit (the build only grants read), and Wine runs them anyway, so only check that the file exists.
-	if [ ! -f "$cl" ]; then
-		echo "WARNING: $cl does not exist. Contents of its directory:" >&2
-		ls -la "$(dirname "$cl")" >&2 2>&1 || echo "(directory missing too)" >&2
-		failed="$failed $cl"
-		return 1
-	fi
 	bin=$(dirname "$cl")
 	ide="$(dirname "$(dirname "$bin")")/Common7/IDE"
 	path=$(winpath "$bin")
@@ -53,25 +88,22 @@ check() {
 		path="$path;$(winpath "$ide")"
 	fi
 	out=$(WINEPATH="$path" timeout 300 wine "$cl" 2>&1)
-	if printf '%s\n' "$out" | grep -q "Version $want"; then
-		echo "ok: $want ($cl)"
+	if printf '%s\n' "$out" | grep -q "$want"; then
+		echo "ok (wine): $cl runs and reports $want"
 	else
-		echo "WARNING: expected 'Version $want' from $cl. Last lines of its output:" >&2
+		echo "WARNING (wine): $cl did not report $want. Last lines of its output:" >&2
 		printf '%s\n' "$out" | tail -n 30 >&2
 		report_env
-		failed="$failed $cl"
-		return 1
+		wine_failed="$wine_failed $cl"
 	fi
 }
 
-check "/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Studio 9.0/VC/bin/cl.exe" 15.00.21022 || true
-check "/opt/roconstruct-tools/vc2008sp1/Microsoft/Visual C++ for Python/9.0/VC/bin/cl.exe" 15.00.30729 || true
+wine_check "$RTM" "$RTM_VERSION"
+wine_check "$SP1" "$SP1_VERSION"
 
-if [ -n "$failed" ]; then
+if [ -n "$wine_failed" ]; then
 	echo "" >&2
-	echo "WARNING: the compiler check did NOT pass for:$failed" >&2
-	echo "The image builds anyway. The compilers may not run under Wine in this container, so the decomp pipeline may fail until this is fixed." >&2
-else
-	echo "ok: both compilers report the expected versions"
+	echo "WARNING: the Wine check did NOT pass for:$wine_failed" >&2
+	echo "The static check passed, so the right compilers are installed, but they do not run under Wine in this container. The decomp pipeline may fail until this is fixed." >&2
 fi
 exit 0
