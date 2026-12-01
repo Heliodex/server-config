@@ -136,6 +136,24 @@ RUN curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-ini
  && lean --version \
  && lake --version
 
+# Zig master: the nightly dev build from ziglang.org, installed for the runtime user under ~/.local, so no root is needed. It changes every day, so ZIG_STAMP (set to the date by bin/34-sandbox.ts) is a build argument that the RUN refers to: a new day refetches Zig, and the layers above stay cached. The download is checked against the SHA-256 in the index, so a corrupt file fails the build.
+ARG ZIG_STAMP=none
+ENV PATH="/home/bun/.local/bin:${PATH}"
+RUN set -eux; \
+    echo "zig stamp: ${ZIG_STAMP}"; \
+    curl -fsSL -o /tmp/zig-index.json https://ziglang.org/download/index.json; \
+    tarball=$(python3.12-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["tarball"])'); \
+    sha=$(python3.12-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["shasum"])'); \
+    rm -f /tmp/zig-index.json; \
+    curl -fsSL -o /tmp/zig.tar.xz "$tarball"; \
+    echo "$sha  /tmp/zig.tar.xz" | sha256sum -c -; \
+    rm -rf /home/bun/.local/zig; \
+    mkdir -p /home/bun/.local/zig /home/bun/.local/bin; \
+    tar -xJf /tmp/zig.tar.xz -C /home/bun/.local/zig --strip-components=1; \
+    rm -f /tmp/zig.tar.xz; \
+    ln -sf /home/bun/.local/zig/zig /home/bun/.local/bin/zig; \
+    zig version
+
 # Verify as the runtime user, so this class of problem fails the build. OpenChamber's bin path has moved between releases before, and the wrapper above hardcodes it.
 RUN opencode --version \
  && openchamber --version
