@@ -60,8 +60,11 @@ for (const dir of ["projects", "state/data", "state/config", "state/openchamber"
 // Compiler installers (the 940 MB VS2008 ISO, etc.) live here so they survive image rebuilds. The build reads them read-only, and only if the pinned hash matches, so a stray or partial file is ignored, not used. To seed it, copy DVD1.ISO (archive.org VisualStudioExpressEditionsDVD2007) in; see the Containerfile.
 const ROC_CACHE = `${RUNTIME}/cache/roconstruct`
 
+// Zig master changes daily. The date (UTC) busts the cache for that one step, so the first deploy each day fetches the current nightly; other deploies that day reuse it.
+const zigStamp = new Date().toISOString().slice(0, 10)
+
 section("BUILDING")
-await $`podman build -t opencode-bun --volume ${`${ROC_CACHE}:/roc-cache:ro,z`} -f ${`${SRC}/Containerfile`} ${SRC}`
+await $`podman build -t opencode-bun --volume ${`${ROC_CACHE}:/roc-cache:ro,z`} --build-arg ${`ZIG_STAMP=${zigStamp}`} -f ${`${SRC}/Containerfile`} ${SRC}`
 
 section("RESTARTING")
 await $`systemctl --user daemon-reload`
