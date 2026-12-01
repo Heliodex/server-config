@@ -114,7 +114,7 @@ RUN bun add -g --trust @openchamber/web \
  && rm -f /usr/local/bin/openchamber \
  && printf '%s\n' \
       '#!/usr/bin/env bash' \
-      'exec /usr/local/bin/bun /opt/bun/install/global/node_modules/@openchamber/web/build/bin/cl.js "$@"' \
+      'exec /usr/local/bin/bun /opt/bun/install/global/node_modules/@openchamber/web/build/bin/cli.js "$@"' \
       > /usr/local/bin/openchamber \
  && chmod 755 /usr/local/bin/openchamber \
  && chmod -R a+rX /opt/bun
