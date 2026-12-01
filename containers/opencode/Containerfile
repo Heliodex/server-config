@@ -159,7 +159,7 @@ RUN opencode --version \
  && openchamber --version
 
 # Verify the real compilers run under Wine as the runtime user, called the same way the fetcher calls them (see verify-roc.sh). A failure prints cl.exe's own output.
-COPY verify-roc.sh /usr/local/bin/verify-roc.sh
+COPY --chmod=644 verify-roc.sh /usr/local/bin/verify-roc.sh
 RUN python3.12-roc --version \
  && sh /usr/local/bin/verify-roc.sh
 
