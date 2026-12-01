@@ -3,7 +3,7 @@ FROM docker.io/oven/bun:1.4.5-debian
 
 # Debian (glibc) rather than Alpine, because OpenCode ships prebuilt platform binaries and the glibc ones are the safe choice.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates curl unzip ripgrep golang \
+ && apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils ripgrep golang \
  && rm -rf /var/lib/apt/lists/*
 
 # GitHub CLI, from GitHub's own apt repository (Debian's archive lags behind it).
