@@ -54,11 +54,14 @@ await $`ln -sfn ${SRC}/opencode.container ${QUADLET}`
 console.log(`  ${QUADLET} -> ${SRC}/opencode.container`)
 
 // The bind mounts need their source directories to exist, or podman creates them as root-owned.
-for (const dir of ["projects", "state/data", "state/config", "state/openchamber"])
+for (const dir of ["projects", "state/data", "state/config", "state/openchamber", "cache/roconstruct"])
 	await $`install -d -m 0755 ${`${RUNTIME}/${dir}`}`
 
+// Compiler installers (the 940 MB VS2008 ISO, etc.) live here so they survive image rebuilds. The build reads them read-only, and only if the pinned hash matches, so a stray or partial file is ignored, not used. To seed it, copy DVD1.ISO (archive.org VisualStudioExpressEditionsDVD2007) in; see the Containerfile.
+const ROC_CACHE = `${RUNTIME}/cache/roconstruct`
+
 section("BUILDING")
-await $`podman build -t opencode-bun -f ${`${SRC}/Containerfile`} ${SRC}`
+await $`podman build -t opencode-bun --volume ${`${ROC_CACHE}:/roc-cache:ro,z`} -f ${`${SRC}/Containerfile`} ${SRC}`
 
 section("RESTARTING")
 await $`systemctl --user daemon-reload`
