@@ -82,6 +82,7 @@ ENV ROC_CL="/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Stud
 # installer logic (pinned SHA-1/SHA-256, no Authenticode needed on Linux).
 # Only roc/setup.py is needed and it is stdlib-only; pin it by commit so the
 # image is reproducible. archive.org is large (~940 MB ISO) and may be slow.
+# ROC_DOWNLOAD_CACHE points at /roc-cache, a read-only host folder mounted by bin/34-sandbox.ts. If it holds a copy of the ISO or MSI whose pinned hash matches, the fetcher uses it instead of downloading. With no mount or no matching file it just downloads as before.
 ARG ROC_SETUP_SHA=dd8e1f2c98d7e1a78a12817edcc715aa6be26756
 RUN set -eux; \
     mkdir -p /tmp/roc-install/roc /opt/roconstruct-tools; \
@@ -92,7 +93,7 @@ RUN set -eux; \
     XVFB_PID=$!; \
     trap 'kill ${XVFB_PID} 2>/dev/null || true' EXIT; \
     cd /tmp/roc-install; \
-    "$(uv python find 3.12)" -c 'from roc import setup; [setup.FETCHERS[b]() for b in (21022, 30729)]'; \
+    ROC_DOWNLOAD_CACHE=/roc-cache "$(uv python find 3.12)" -c 'from roc import setup; [setup.FETCHERS[b]() for b in (21022, 30729)]'; \
     cp -a /tmp/roc-install/tools/vc2008rtm /opt/roconstruct-tools/; \
     cp -a /tmp/roc-install/tools/vc2008sp1 /opt/roconstruct-tools/; \
     chmod -R a+rX /opt/roconstruct-tools; \
