@@ -94,8 +94,8 @@ RUN set -eux; \
     trap 'kill ${XVFB_PID} 2>/dev/null || true' EXIT; \
     cd /tmp/roc-install; \
     ROC_DOWNLOAD_CACHE=/roc-cache "$(uv python find 3.12)" -c 'from roc import setup; [setup.FETCHERS[b]() for b in (21022, 30729)]'; \
-    cp -a /tmp/roc-install/tools/vc2008rtm /opt/roconstruct-tools/; \
-    cp -a /tmp/roc-install/tools/vc2008sp1 /opt/roconstruct-tools/; \
+    mv /tmp/roc-install/tools/vc2008rtm /opt/roconstruct-tools/; \
+    mv /tmp/roc-install/tools/vc2008sp1 /opt/roconstruct-tools/; \
     chmod -R a+rX /opt/roconstruct-tools; \
     cd /; \
     rm -rf /tmp/roc-install /tmp/xvfb.log
