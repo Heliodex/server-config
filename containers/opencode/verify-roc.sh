@@ -5,10 +5,19 @@
 # The fetcher (RoConstruct's roc/setup.py) runs cl.exe with WINEPATH set to its own bin directory and Common7/IDE, because cl.exe loads DLLs from there. This sets the same, so the check exercises what the tool does. On failure it prints cl.exe's own output instead of just exiting.
 set -u
 
-# Wine keeps its configuration under $HOME and refuses to use /tmp when /tmp isn't owned by this user, so point HOME at the runtime user's home. The prefix is throwaway: remove it on exit.
+# Wine refuses to write its configuration to /tmp, which the build user doesn't own. Point HOME, the XDG directories and TMPDIR at the runtime user's home, so nothing Wine writes lands in /tmp. The prefix is throwaway: remove it on exit.
 export HOME=/home/bun
+export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache" XDG_DATA_HOME="$HOME/.local/share"
+export TMPDIR="$HOME/tmp"
+mkdir -p "$TMPDIR" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_DATA_HOME"
 export WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all
 trap 'rm -rf /tmp/roc-verify-prefix' EXIT
+
+report_env() {
+	echo "--- environment wine saw (HOME=$HOME, TMPDIR=$TMPDIR, XDG_CONFIG_HOME=$XDG_CONFIG_HOME)" >&2
+	ls -ld /tmp "$HOME" "$TMPDIR" >&2 2>&1
+	id >&2
+}
 
 # A Unix path as a Windows path that Wine maps through Z:
 winpath() {
@@ -36,6 +45,7 @@ check() {
 	else
 		echo "FAILED: expected 'Version $want' from $cl. Last lines of its output:" >&2
 		printf '%s\n' "$out" | tail -n 30 >&2
+		report_env
 		exit 1
 	fi
 }
