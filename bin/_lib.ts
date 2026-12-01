@@ -56,6 +56,22 @@ export function have(cmd: string): boolean {
 	return Bun.which(cmd) !== null
 }
 
+/**
+ * Run a step that must succeed. Output streams live, as the command runs.
+ *
+ * A plain `await $\`...\`` throws on a non-zero exit, and the thrown error
+ * carries the whole captured output in its message, so a failed podman build
+ * ends in a huge string that buries the one line that matters. This doesn't
+ * throw: on failure it names the step and exits with the command's own code.
+ */
+export async function step(name: string, cmd: Cmd): Promise<void> {
+	const r = await cmd.nothrow()
+	if (r.exitCode !== 0) {
+		console.error(`\n!! ${name} failed (exit ${r.exitCode}). The output above shows why.`)
+		process.exit(r.exitCode)
+	}
+}
+
 /** Run a command and print its output indented, the way the shell scripts do with `| sed 's/^/    /'`. Never throws: the shell scripts print and carry on, and so does this. */
 
 export async function show(cmd: Cmd, indent = "    "): Promise<number> {

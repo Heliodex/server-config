@@ -11,7 +11,7 @@ import { existsSync, lstatSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { resolve } from "node:path"
 import { $ } from "bun"
-import { exists, REPO, section } from "./_lib.ts"
+import { exists, REPO, section, step } from "./_lib.ts"
 
 if (process.getuid?.() === 0) {
 	console.error("Run this as the user that owns the sandbox (heliodex), not root: it is a user unit.")
@@ -49,13 +49,13 @@ if (existsSync(QUADLET) && !lstatSync(QUADLET).isSymbolicLink()) {
 }
 
 section("LINKING")
-await $`install -d -m 0755 ${QUADLET_DIR}`
-await $`ln -sfn ${SRC}/opencode.container ${QUADLET}`
+await step("creating the quadlet directory", $`install -d -m 0755 ${QUADLET_DIR}`)
+await step("linking the quadlet", $`ln -sfn ${SRC}/opencode.container ${QUADLET}`)
 console.log(`  ${QUADLET} -> ${SRC}/opencode.container`)
 
 // The bind mounts need their source directories to exist, or podman creates them as root-owned.
 for (const dir of ["projects", "state/data", "state/config", "state/openchamber", "cache/roconstruct"])
-	await $`install -d -m 0755 ${`${RUNTIME}/${dir}`}`
+	await step(`creating ${RUNTIME}/${dir}`, $`install -d -m 0755 ${`${RUNTIME}/${dir}`}`)
 
 // Compiler installers (the 940 MB VS2008 ISO, etc.) live here so they survive image rebuilds. The build reads them read-only, and only if the pinned hash matches, so a stray or partial file is ignored, not used. To seed it, copy DVD1.ISO (archive.org VisualStudioExpressEditionsDVD2007) in; see the Containerfile.
 const ROC_CACHE = `${RUNTIME}/cache/roconstruct`
@@ -64,11 +64,14 @@ const ROC_CACHE = `${RUNTIME}/cache/roconstruct`
 const zigStamp = new Date().toISOString().slice(0, 10)
 
 section("BUILDING")
-await $`podman build -t opencode-bun --volume ${`${ROC_CACHE}:/roc-cache:ro,z`} --build-arg ${`ZIG_STAMP=${zigStamp}`} -f ${`${SRC}/Containerfile`} ${SRC}`
+await step(
+	"the image build",
+	$`podman build -t opencode-bun --volume ${`${ROC_CACHE}:/roc-cache:ro,z`} --build-arg ${`ZIG_STAMP=${zigStamp}`} -f ${`${SRC}/Containerfile`} ${SRC}`,
+)
 
 section("RESTARTING")
-await $`systemctl --user daemon-reload`
-await $`systemctl --user restart opencode.service`
+await step("systemctl --user daemon-reload", $`systemctl --user daemon-reload`)
+await step("restarting opencode.service", $`systemctl --user restart opencode.service`)
 await Bun.sleep(2000)
 
 const state = (await $`systemctl --user is-active opencode.service`.nothrow().quiet()).stdout.toString().trim()
