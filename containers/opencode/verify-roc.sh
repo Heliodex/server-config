@@ -1,0 +1,39 @@
+#!/bin/sh
+# Check that both old compilers run under Wine and report the expected versions.
+# The Containerfile runs this as the runtime user, after the compilers are installed.
+#
+# The fetcher (RoConstruct's roc/setup.py) runs cl.exe with WINEPATH set to its own bin directory and Common7/IDE, because cl.exe loads DLLs from there. This sets the same, so the check exercises what the tool does. On failure it prints cl.exe's own output instead of just exiting.
+set -u
+
+export WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all
+
+# A Unix path as a Windows path that Wine maps through Z:
+winpath() {
+	printf 'Z:%s' "$1" | tr '/' '\\'
+}
+
+check() {
+	cl=$1
+	want=$2
+	if [ ! -x "$cl" ]; then
+		echo "FAILED: $cl is missing or not executable" >&2
+		exit 1
+	fi
+	bin=$(dirname "$cl")
+	ide="$(dirname "$(dirname "$bin")")/Common7/IDE"
+	path=$(winpath "$bin")
+	if [ -d "$ide" ]; then
+		path="$path;$(winpath "$ide")"
+	fi
+	out=$(WINEPATH="$path" timeout 300 wine "$cl" 2>&1)
+	if printf '%s\n' "$out" | grep -q "Version $want"; then
+		echo "ok: $want ($cl)"
+	else
+		echo "FAILED: expected 'Version $want' from $cl. Last lines of its output:" >&2
+		printf '%s\n' "$out" | tail -n 30 >&2
+		exit 1
+	fi
+}
+
+check "/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Studio 9.0/VC/bin/cl.exe" 15.00.21022
+check "/opt/roconstruct-tools/vc2008sp1/Microsoft/Visual C++ for Python/9.0/VC/bin/cl.exe" 15.00.30729

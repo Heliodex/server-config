@@ -158,12 +158,10 @@ RUN set -eux; \
 RUN opencode --version \
  && openchamber --version
 
-# Verify the real compilers are discoverable and runnable by the runtime user.
+# Verify the real compilers run under Wine as the runtime user, called the same way the fetcher calls them (see verify-roc.sh). A failure prints cl.exe's own output.
+COPY verify-roc.sh /usr/local/bin/verify-roc.sh
 RUN python3.12-roc --version \
- && test -x /opt/roconstruct-tools/vc2008rtm/Program\ Files/Microsoft\ Visual\ Studio\ 9.0/VC/bin/cl.exe \
- && test -x /opt/roconstruct-tools/vc2008sp1/Microsoft/Visual\ C++\ for\ Python/9.0/VC/bin/cl.exe \
- && WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all wine '/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Studio 9.0/VC/bin/cl.exe' 2>&1 | grep -q 'Version 15.00.21022' \
- && WINEPREFIX=/tmp/roc-verify-prefix WINEDEBUG=-all wine '/opt/roconstruct-tools/vc2008sp1/Microsoft/Visual C++ for Python/9.0/VC/bin/cl.exe' 2>&1 | grep -q 'Version 15.00.30729'
+ && sh /usr/local/bin/verify-roc.sh
 
 WORKDIR /workspace
 EXPOSE 4096 3000
