@@ -20,6 +20,24 @@ RUN curl -fsSL -o /tmp/luau.zip "https://github.com/luau-lang/luau/releases/down
  && chmod +x /usr/local/bin/luau* \
  && rm /tmp/luau.zip
 
+# MSVC toolchain, for building Windows targets from Linux. cl.exe only runs on Windows, so this uses LLVM's clang-cl instead, which accepts cl's command line, with lld-link and llvm-lib in place of link.exe and lib.exe.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends clang clang-tools lld llvm \
+ && ln -sf "$(ls /usr/bin/clang-cl-[0-9]* | sort -V | tail -1)" /usr/bin/clang-cl \
+ && rm -rf /var/lib/apt/lists/*
+
+# The Microsoft CRT and Windows SDK headers and libraries come from xwin, which downloads them from Microsoft and splats them into /opt/msvc in the /winsysroot layout. They are Microsoft's files under Microsoft's license, which --accept-license agrees to, so do not push this image to a public registry.
+ARG XWIN_VERSION=0.10.0
+ARG XWIN_SHA256=d870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88
+RUN curl -fsSL -o /tmp/xwin.tar.gz "https://github.com/Jake-Shadle/xwin/releases/download/${XWIN_VERSION}/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+ && echo "${XWIN_SHA256}  /tmp/xwin.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/xwin.tar.gz -C /tmp "xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl/xwin" \
+ && install -m 0755 "/tmp/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl/xwin" /usr/local/bin/xwin \
+ && xwin --accept-license --arch x86_64 --cache-dir /tmp/xwin-cache splat --output /opt/msvc --use-winsysroot-style --preserve-ms-arch-notation \
+ && rm -rf /tmp/xwin.tar.gz "/tmp/xwin-${XWIN_VERSION}-x86_64-unknown-linux-musl" /tmp/xwin-cache /usr/local/bin/xwin \
+ && chmod -R a+rX /opt/msvc
+# Use it as: clang-cl --target=x86_64-pc-windows-msvc /winsysroot /opt/msvc <cl-style flags> ...
+
 # Python tooling: uv, with a uv-managed Python toolchain instead of the distro packages.
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 ENV UV_PYTHON_BIN_DIR=/usr/local/bin
