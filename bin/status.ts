@@ -52,14 +52,14 @@ const unitFiles = (
 ).stdout.toString()
 const ours = unitFiles
 	.split("\n")
-	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|peaks|mercury|defector|coputer|paper|urbit|caddy|surreal/.test(l))
+	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|mercury|coputer|paper|urbit|caddy|surreal/.test(l))
 log(ours.length > 0 ? ours.join("\n") : "(none of our units are enabled)")
 
 log("\n--- and the multi-user.target wants directory ---")
 const wantsDir = (await $`ls -la /etc/systemd/system/multi-user.target.wants/`.nothrow().quiet()).stdout.toString()
 const wants = wantsDir
 	.split("\n")
-	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|peaks|mercury|defector|coputer|paper|urbit|caddy/.test(l))
+	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|mercury|coputer|paper|urbit|caddy/.test(l))
 log(wants.length > 0 ? wants.join("\n") : "(none)")
 
 section("PER-UNIT DETAIL")

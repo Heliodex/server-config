@@ -197,9 +197,7 @@ installed units and labels the trees behind the `/var/www` symlinks.
 | Caddy | `caddy.service` | caddy | config at `/etc/caddy/Caddyfile` |
 | Radicle node | `radicle-node.service` | heliodex | was `User=seed`, which did not exist |
 | Radicle httpd | `radicle-httpd.service` | heliodex | |
-| Peaks | `peaks.service` | heliodex | replaces pm2; starts its own SurrealDB |
 | Mercury Core | `mercury-core.service` | mercury | replaces pm2; starts its own SurrealDB |
-| Defector | `defector.service` | heliodex | replaces GNU Screen; starts its own SurrealDB |
 | Coputer gateway | `coputer-gateway@.service` | heliodex | listens on 2517, matches subdomains of its arg |
 | Coputer wallflower | `coputer-wallflower@.service` | heliodex | 2506/2507, needs `cosec` in its cwd |
 | Coputer litecode | `coputer-litecode.service` | heliodex | 2505 |
@@ -258,8 +256,6 @@ that another one also wants. The ones that clashed:
 | caddy | 80, 443, 8030 | 8030 is the albyhub site |
 | lnd | 10009 (gRPC), 18080 (REST) | REST moved off urbit's 8080 |
 | urbit | 8080 | pinned with `--http-port`, the Caddyfile proxies to it |
-| peaks | 6511 | |
-| defector | 3000 | |
 | radicle-httpd | 8775 | |
 | radicle-node | 8776 | |
 | bitcoin | 8332 (RPC, local) | P2P not opened inbound |

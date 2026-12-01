@@ -135,8 +135,6 @@ const checkPort = (port: number, what: string) => {
 
 checkPort(443, "caddy https")
 checkPort(5000, "lnbits")
-checkPort(6511, "peaks")
-checkPort(3000, "defector")
 checkPort(10009, "lnd grpc")
 checkPort(18080, "lnd rest")
 checkPort(8080, "urbit http")

@@ -75,7 +75,7 @@ const enabledList = await $`systemctl list-unit-files --state=enabled --no-legen
 const matching = enabledList.stdout
 	.toString()
 	.split("\n")
-	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|peaks|mercury|defector|coputer|paper|urbit|caddy/.test(l))
+	.filter(l => /radicle|bitcoin|lnd|lnbits|albyhub|mercury|coputer|paper|urbit|caddy/.test(l))
 	.toSorted()
 
 console.log(matching.length > 0 ? matching.map(l => l.trim()).join("\n") : "(none)")
