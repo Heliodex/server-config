@@ -157,9 +157,18 @@ RUN set -eux; \
     ln -sf /home/bun/.local/zig/zig /home/bun/.local/bin/zig; \
     zig version
 
+# Claude Code, from Anthropic's native installer, as the runtime user, so it lands in ~/.local/bin (already on PATH above). Pinned like the other tools, so a rebuild changes it only when this version is bumped. Bump it by editing CLAUDE_CODE_VERSION, not with `claude update`: the sandbox disables self-updates (DISABLE_AUTOUPDATER below) because a container restart throws away anything a running copy writes.
+ARG CLAUDE_CODE_VERSION=2.1.333
+RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}"
+
+# Settings, credentials and session history live in ~/.claude, which opencode.container bind-mounts from ~/agents so a sign-in survives the restarts that recreate the container. CLAUDE_CONFIG_DIR points the whole config there, so ~/.claude.json lands in that mount too.
+ENV DISABLE_AUTOUPDATER=1 \
+    CLAUDE_CONFIG_DIR=/home/bun/.claude
+
 # Verify as the runtime user, so this class of problem fails the build. OpenChamber's bin path has moved between releases before, and the wrapper above hardcodes it.
 RUN opencode --version \
- && openchamber --version
+ && openchamber --version \
+ && claude --version
 
 # Verify the real compilers run under Wine as the runtime user, called the same way the fetcher calls them (see verify-roc.sh). A failure prints cl.exe's own output.
 COPY --chmod=644 verify-roc.sh /usr/local/bin/verify-roc.sh

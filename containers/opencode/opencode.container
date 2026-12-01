@@ -20,6 +20,7 @@ Volume=%h/agents/projects:/workspace
 Volume=%h/agents/state/data:/home/bun/.local/share/opencode:Z
 Volume=%h/agents/state/config:/home/bun/.config/opencode:Z
 Volume=%h/agents/state/openchamber:/home/bun/.config/openchamber:Z
+Volume=%h/agents/state/claude:/home/bun/.claude:Z
 Volume=/tmp/opencode:/tmp/opencode:Z
 
 [Service]
