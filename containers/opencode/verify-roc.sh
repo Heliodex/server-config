@@ -3,7 +3,7 @@
 #
 # 1. Static (strict). Each cl.exe must contain its own version number and not the other's. This reads the file's UTF-16 version text with `strings -el`, so it needs no Wine. A mismatch fails the build, because it means the wrong compiler is installed.
 #
-# 2. Wine (warning only). Runs cl.exe under Wine the way RoConstruct's fetcher does, with WINEPATH set. Wine crashes in this container, so a failure is reported as a WARNING and the build continues. The output says the check did not pass.
+# 2. Wine (strict). Runs cl.exe under Wine the way RoConstruct's fetcher does, with WINEPATH set. A failure fails the build. Wine needs /run/user/1000 to exist, which the Containerfile creates; without it Wine aborts with "free(): invalid pointer".
 set -u
 
 RTM="/opt/roconstruct-tools/vc2008rtm/Program Files/Microsoft Visual Studio 9.0/VC/bin/cl.exe"
@@ -47,7 +47,7 @@ if [ -n "$static_failed" ]; then
 	exit 1
 fi
 
-# 2. Wine check (warning only) ------------------------------------------------
+# 2. Wine check (strict) ------------------------------------------------------
 
 # Wine refuses to write its configuration to /tmp, which the build user doesn't own. Point HOME, the XDG directories and TMPDIR at the runtime user's home, so nothing Wine writes lands in /tmp.
 export HOME=/home/bun
@@ -91,7 +91,7 @@ wine_check() {
 	if printf '%s\n' "$out" | grep -q "$want"; then
 		echo "ok (wine): $cl runs and reports $want"
 	else
-		echo "WARNING (wine): $cl did not report $want. Last lines of its output:" >&2
+		echo "FAILED (wine): $cl did not report $want. Last lines of its output:" >&2
 		printf '%s\n' "$out" | tail -n 30 >&2
 		report_env
 		wine_failed="$wine_failed $cl"
@@ -103,7 +103,8 @@ wine_check "$SP1" "$SP1_VERSION"
 
 if [ -n "$wine_failed" ]; then
 	echo "" >&2
-	echo "WARNING: the Wine check did NOT pass for:$wine_failed" >&2
-	echo "The static check passed, so the right compilers are installed, but they do not run under Wine in this container. The decomp pipeline may fail until this is fixed." >&2
+	echo "The Wine check failed for:$wine_failed" >&2
+	echo "The compilers are installed correctly (the static check passed), but they do not run under Wine in this container." >&2
+	exit 1
 fi
 exit 0
