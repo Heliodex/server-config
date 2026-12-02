@@ -3,8 +3,19 @@ FROM docker.io/oven/bun:1.4.5-debian
 
 # Debian (glibc) rather than Alpine, because OpenCode ships prebuilt platform binaries and the glibc ones are the safe choice.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils ripgrep golang \
+ && apt-get install -y --no-install-recommends git ca-certificates curl unzip xz-utils ripgrep \
  && rm -rf /var/lib/apt/lists/*
+
+# Go, from go.dev's tarball rather than Debian's golang package, which lags behind the releases. The SHA-256 is the one go.dev publishes for this file, so a corrupt download fails the build. Bump it by editing GO_VERSION and GO_SHA256 together.
+ARG GO_VERSION=1.27.4
+ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
+RUN curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
+ && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
+ && rm -rf /usr/local/go \
+ && tar -C /usr/local -xzf /tmp/go.tar.gz \
+ && rm -f /tmp/go.tar.gz \
+ && /usr/local/go/bin/go version
+ENV PATH="/usr/local/go/bin:${PATH}"
 
 # GitHub CLI, from GitHub's own apt repository (Debian's archive lags behind it).
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
