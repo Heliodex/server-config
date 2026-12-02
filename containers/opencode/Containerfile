@@ -100,10 +100,10 @@ RUN set -eux; \
     cd /; \
     rm -rf /tmp/roc-install /tmp/xvfb.log
 
-# Lean tooling: elan (the Lean toolchain manager), which provides lean, lake and the toolchains they run. The toolchain lives in /opt/elan rather than the default ~/.elan, because the sandbox's home is a bind mount for state, not for toolchains. Installed as the runtime user below, so it can fetch other toolchains later.
-ENV ELAN_HOME=/opt/elan
-ENV PATH="/opt/elan/bin:${PATH}"
-RUN mkdir -p /opt/elan && chown bun:bun /opt/elan
+# Lean tooling (elan, lean and lake) is disabled for now, as it is not needed at the moment. To bring it back, uncomment the Lean lines here and in the elan block further down.
+# ENV ELAN_HOME=/opt/elan
+# ENV PATH="/opt/elan/bin:${PATH}"
+# RUN mkdir -p /opt/elan && chown bun:bun /opt/elan
 
 # Install Bun's global packages somewhere the non-root user can read.
 ENV BUN_INSTALL=/opt/bun
@@ -141,10 +141,10 @@ RUN apt-get update \
 
 USER bun
 
-# elan with the stable Lean toolchain, so lean and lake work without a first-run download. Projects with their own lean-toolchain file fetch their version on first use.
-RUN curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain stable \
- && lean --version \
- && lake --version
+# elan with the stable Lean toolchain, so lean and lake work without a first-run download. Projects with their own lean-toolchain file fetch their version on first use. Disabled for now, see the note above.
+# RUN curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain stable \
+#  && lean --version \
+#  && lake --version
 
 # Zig master: the nightly dev build from ziglang.org, installed for the runtime user under ~/.local, so no root is needed. It changes every day, so ZIG_STAMP (set to the date by bin/34-sandbox.ts) is a build argument that the RUN refers to: a new day refetches Zig, and the layers above stay cached. The download is checked against the SHA-256 in the index, so a corrupt file fails the build.
 ARG ZIG_STAMP=none
