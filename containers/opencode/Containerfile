@@ -132,7 +132,7 @@ RUN bun add -g --trust @openchamber/web \
  && chmod 755 /usr/local/bin/openchamber \
  && chmod -R a+rX /opt/bun
 
-# Runs the OpenCode server and OpenChamber together (see container-start.ts).
+# Runs OpenChamber, which starts the OpenCode server itself (see container-start.ts).
 COPY container-start.ts /usr/local/bin/container-start.ts
 RUN chmod 755 /usr/local/bin/container-start.ts
 
