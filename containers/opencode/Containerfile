@@ -132,6 +132,13 @@ RUN mkdir -p /home/bun/.local/share/opencode /home/bun/.config/opencode /home/bu
 # Wine opens /run/user/<uid> for its server directory and aborts with "free(): invalid pointer" when it is missing, which is the case in a container with no login session. Create it for the runtime user (uid 1000) here, as root, because verify-roc.sh runs as bun and cannot.
 RUN mkdir -p /run/user/1000 && chown bun:bun /run/user/1000 && chmod 700 /run/user/1000
 
+# Diagnostics and everyday utilities. procps (ps, pgrep, pkill, free) and lsof help find stuck or locked Wine and compiler processes and files; strace and gdb diagnose spawn and crash failures on the host side; tmux keeps long jobs alive across shell disconnects (not container restarts, which is what resumable scripts are for); jq inspects the JSON reports and inventories; clang-format is the formatter for the safe formatter policy. Installed here, after the Roc compilers, so changing this list does not refetch them. The check fails the build if any tool is missing.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends procps lsof strace gdb tmux jq clang-format \
+ && rm -rf /var/lib/apt/lists/* \
+ && ps --version && pgrep --version && pkill --version && free --version \
+ && command -v lsof && strace -V && gdb --version && tmux -V && jq --version && clang-format --version
+
 USER bun
 
 # elan with the stable Lean toolchain, so lean and lake work without a first-run download. Projects with their own lean-toolchain file fetch their version on first use.
