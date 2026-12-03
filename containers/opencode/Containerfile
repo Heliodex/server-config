@@ -190,10 +190,10 @@ RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/nod
  && /opt/node/bin/node --version
 ENV PATH="/opt/node/bin:${PATH}"
 
-# REA, the reverse-engineering MCP server, from npm with its shrinkwrap, so the dependency tree is exact. --ignore-scripts keeps lifecycle scripts off, as REA's own updater does: the Frida package's install script builds a binding for runtime instrumentation, which this image does not use.
+# REA, the reverse-engineering MCP server, from npm with its shrinkwrap, so the dependency tree is exact. --ignore-scripts keeps lifecycle scripts off, as REA's own updater does: the Frida package's install script builds a binding for runtime instrumentation, which this image does not use. Frida is an optional dependency, and its deprecated prebuild-install is what npm warns about; REA's docs say that warning is expected and harmless. The update notice is off so the build log does not carry npm's self-upgrade advice.
 ARG REA_VERSION=7.0.0
 ENV PATH="/opt/rea/bin:${PATH}"
-RUN npm install -g --prefix /opt/rea --ignore-scripts "rea-agents@${REA_VERSION}" \
+RUN NPM_CONFIG_UPDATE_NOTIFIER=false npm install -g --prefix /opt/rea --ignore-scripts "rea-agents@${REA_VERSION}" \
  && chmod -R a+rX /opt/rea \
  && rea --version
 
