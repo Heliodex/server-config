@@ -151,7 +151,67 @@ RUN apt-get update \
  && command -v lsof && strace -V && gdb --version && tmux -V && jq --version && clang-format --version \
  && ssh -V && sshpass -V
 
+# Ghidra, the decompiler REA uses for native binaries. Ghidra's release zip already holds the Linux x64 native decompiler, so nothing is compiled here. It is unpacked as root, so the runtime user can read it but not change it. The SHA-256 is the one GitHub publishes for this asset, so a corrupt download fails the build. Bump it by editing GHIDRA_VERSION, GHIDRA_BUILD and GHIDRA_SHA256 together.
+ARG GHIDRA_VERSION=12.2
+ARG GHIDRA_BUILD=20261016
+ARG GHIDRA_SHA256=2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67
+RUN curl -fsSL -o /tmp/ghidra.zip "https://github.com/NationalSecurityAgency/Ghidra/releases/download/Ghidra_${GHIDRA_VERSION}_build/ghidra_${GHIDRA_VERSION}_PUBLIC_${GHIDRA_BUILD}.zip" \
+ && echo "${GHIDRA_SHA256}  /tmp/ghidra.zip" | sha256sum -c - \
+ && unzip -q /tmp/ghidra.zip -d /opt \
+ && rm /tmp/ghidra.zip \
+ && ln -s "/opt/ghidra_${GHIDRA_VERSION}_PUBLIC" /opt/ghidra \
+ && chmod -R a+rX "/opt/ghidra_${GHIDRA_VERSION}_PUBLIC"
+ENV GHIDRA_INSTALL_DIR=/opt/ghidra
+
+# The JDK Ghidra runs on. Ghidra 12.2 needs JDK 25 or newer, so this is Eclipse Temurin 25 from Adoptium, pinned by SHA-256 like the other downloads here.
+ARG JDK_URL=https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz
+ARG JDK_SHA256=760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0
+RUN curl -fsSL -o /tmp/jdk.tar.gz "${JDK_URL}" \
+ && echo "${JDK_SHA256}  /tmp/jdk.tar.gz" | sha256sum -c - \
+ && mkdir -p /opt/java/jdk \
+ && tar -C /opt/java/jdk --strip-components=1 -xzf /tmp/jdk.tar.gz \
+ && rm /tmp/jdk.tar.gz \
+ && /opt/java/jdk/bin/java -version
+ENV JAVA_HOME=/opt/java/jdk
+ENV PATH="/opt/java/jdk/bin:${PATH}"
+
+# Node.js, which REA runs on. REA 7.0.0 accepts Node 22.23.4+, 24.22.1+ or 26.12.1+, and Node 26.14.0 is the current LTS. The tarball is pinned by SHA-256 from nodejs.org's SHASUMS256.txt. Bun is not used for REA: the pinned Bun 1.4.5 reports Node.js 26.3.0 compatibility, which REA refuses. Bun 1.4.6 passes that check and gives the same results, but only as a canary. Switch to Bun once a stable release of 1.4.6 or later is pinned above.
+# libatomic1 is the one shared library Node's Linux binary needs that the base image lacks.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libatomic1 \
+ && rm -rf /var/lib/apt/lists/*
+ARG NODE_VERSION=26.14.0
+ARG NODE_SHA256=9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1
+RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+ && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+ && mkdir -p /opt/node \
+ && tar -C /opt/node --strip-components=1 -xJf /tmp/node.tar.xz \
+ && rm /tmp/node.tar.xz \
+ && /opt/node/bin/node --version
+ENV PATH="/opt/node/bin:${PATH}"
+
+# REA, the reverse-engineering MCP server, from npm with its shrinkwrap, so the dependency tree is exact. --ignore-scripts keeps lifecycle scripts off, as REA's own updater does: the Frida package's install script builds a binding for runtime instrumentation, which this image does not use.
+ARG REA_VERSION=7.0.0
+ENV PATH="/opt/rea/bin:${PATH}"
+RUN npm install -g --prefix /opt/rea --ignore-scripts "rea-agents@${REA_VERSION}" \
+ && chmod -R a+rX /opt/rea \
+ && rea --version
+
+# REA's skill, so the agent knows how to drive it. OpenCode reads ~/.agents/skills, which is outside the bind mounts; a copy under ~/.config/opencode would be hidden by the mount.
+RUN mkdir -p /home/bun/.agents/skills \
+ && cp -r /opt/rea/lib/node_modules/rea-agents/skills/reverse-engineer-anything /home/bun/.agents/skills/ \
+ && chown -R bun:bun /home/bun/.agents
+
+# Registers REA with OpenCode. OPENCODE_CONFIG is an extra config file that OpenCode merges with the bind-mounted ~/.config/opencode, which would hide a file baked there.
+COPY --chmod=644 rea-opencode.json /etc/opencode/rea.json
+ENV OPENCODE_CONFIG=/etc/opencode/rea.json
+
 USER bun
+
+# Check, as the runtime user the agent runs as, that REA reaches Ghidra and can analyse a binary. The doctor must report healthy. The smoke test lists the procedures of a stripped ELF and must find at least one; --full-output keeps the result in one envelope, and the search looks at any depth so the check does not depend on that envelope's layout.
+RUN rea doctor --provider ghidra --json | jq -e '.healthy' > /dev/null \
+ && rea list-procedures /usr/bin/true --provider ghidra --json --full-output \
+      | jq -e '.ok == true and ([.. | objects | select(has("normalized_result")) | .normalized_result | length] | add > 0)' > /dev/null
 
 # elan with the stable Lean toolchain, so lean and lake work without a first-run download. Projects with their own lean-toolchain file fetch their version on first use. Disabled for now, see the note above.
 # RUN curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --no-modify-path --default-toolchain stable \
