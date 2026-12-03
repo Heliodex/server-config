@@ -12,7 +12,7 @@ PodmanArgs=--security-opt no-new-privileges
 # Cap the sandbox at 12 GB of RAM. --memory-swap equal to --memory leaves no swap headroom, so the total (RAM + swap) is also 12 GB.
 PodmanArgs=--memory=12g --memory-swap=12g
 # Podman's default pids limit is 2048 (pids_limit in containers.conf), and every thread counts against it. Four agent lanes plus their runners hit that, so raise it.
-PodmanArgs=--pids-limit=8192
+PodmanArgs=--pids-limit=32768
 EnvironmentFile=%h/agents/opencode.env
 PublishPort=127.0.0.1:4096:4096
 # Host 3001 -> OpenChamber 3000 (host 3000 is used by another local project).
