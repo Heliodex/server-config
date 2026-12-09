@@ -53,17 +53,17 @@ RUN curl -fsSL -o /tmp/xwin.tar.gz "https://github.com/Jake-Shadle/xwin/releases
 # Use it as: clang-cl --target=x86_64-pc-windows-msvc /winsysroot /opt/msvc <cl-style flags> ...
 
 # Python tooling: uv, with a uv-managed Python toolchain instead of the distro packages.
-# Pin a Python 3.12 interpreter as well: RoConstruct targets 3.12 (its Windows
-# unpacker uses msilib, removed in 3.13). Keep whatever uv picks as the default
-# for other projects and expose 3.12 through a stable path for RoConstruct.
+# Pin Python 3.15 as well and expose it through a stable path for RoConstruct, so
+# it does not drift when uv's default moves on. RoConstruct's msilib unpacker is
+# Windows-only (removed in 3.13); on Linux it uses the 7z/Wine path, so 3.15 is fine.
 ENV UV_PYTHON_INSTALL_DIR=/opt/python
 ENV UV_PYTHON_BIN_DIR=/usr/local/bin
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh \
  && uv python install --default \
- && uv python install 3.12 \
- && ln -sf "$(uv python find 3.12)" /usr/local/bin/python3.12-roc \
+ && uv python install 3.15 \
+ && ln -sf "$(uv python find 3.15)" /usr/local/bin/python3.15-roc \
  && chown -R bun:bun /opt/python
-ENV PYTHON=/usr/local/bin/python3.12-roc
+ENV PYTHON=/usr/local/bin/python3.15-roc
 
 # Historical MSVC for byte-exact decompilation of the Dec-2013 Roblox clients
 # (MercuryPlayerBeta.exe / MercuryStudioBeta.exe). Both import MSVCR90/MSVCP90,
@@ -104,7 +104,7 @@ RUN set -eux; \
     XVFB_PID=$!; \
     trap 'kill ${XVFB_PID} 2>/dev/null || true' EXIT; \
     cd /tmp/roc-install; \
-    ROC_DOWNLOAD_CACHE=/roc-cache "$(uv python find 3.12)" -c 'from roc import setup; [setup.FETCHERS[b]() for b in (21022, 30729)]'; \
+    ROC_DOWNLOAD_CACHE=/roc-cache "$(uv python find 3.15)" -c 'from roc import setup; [setup.FETCHERS[b]() for b in (21022, 30729)]'; \
     mv /tmp/roc-install/tools/vc2008rtm /opt/roconstruct-tools/; \
     mv /tmp/roc-install/tools/vc2008sp1 /opt/roconstruct-tools/; \
     chmod -R a+rX /opt/roconstruct-tools; \
@@ -224,8 +224,8 @@ ENV PATH="/home/bun/.local/bin:${PATH}"
 RUN set -eux; \
     echo "zig stamp: ${ZIG_STAMP}"; \
     curl -fsSL -o /tmp/zig-index.json https://ziglang.org/download/index.json; \
-    tarball=$(python3.12-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["tarball"])'); \
-    sha=$(python3.12-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["shasum"])'); \
+    tarball=$(python3.15-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["tarball"])'); \
+    sha=$(python3.15-roc -c 'import json; print(json.load(open("/tmp/zig-index.json"))["master"]["x86_64-linux"]["shasum"])'); \
     rm -f /tmp/zig-index.json; \
     curl -fsSL -o /tmp/zig.tar.xz "$tarball"; \
     echo "$sha  /tmp/zig.tar.xz" | sha256sum -c -; \
@@ -251,7 +251,7 @@ RUN opencode --version \
 
 # Verify the real compilers run under Wine as the runtime user, called the same way the fetcher calls them (see verify-roc.sh). A failure prints cl.exe's own output.
 COPY --chmod=644 verify-roc.sh /usr/local/bin/verify-roc.sh
-RUN python3.12-roc --version \
+RUN python3.15-roc --version \
  && sh /usr/local/bin/verify-roc.sh
 
 WORKDIR /workspace
