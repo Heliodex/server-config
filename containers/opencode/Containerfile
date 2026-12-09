@@ -7,7 +7,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Go, from go.dev's tarball rather than Debian's golang package, which lags behind the releases. The SHA-256 is the one go.dev publishes for this file, so a corrupt download fails the build. Bump it by editing GO_VERSION and GO_SHA256 together.
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG GO_SHA256=7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 RUN curl -fsSL -o /tmp/go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" \
  && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum -c - \
@@ -26,7 +26,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o 
  && rm -rf /var/lib/apt/lists/*
 
 # Luau tooling: luau, luau-analyze, luau-ast and luau-compile.
-ARG LUAU_VERSION=0.747
+ARG LUAU_VERSION=0.749
 RUN curl -fsSL -o /tmp/luau.zip "https://github.com/luau-lang/luau/releases/download/${LUAU_VERSION}/luau-ubuntu.zip" \
  && unzip -q /tmp/luau.zip -d /usr/local/bin \
  && chmod +x /usr/local/bin/luau* \
@@ -237,7 +237,7 @@ RUN set -eux; \
     zig version
 
 # Claude Code, from Anthropic's native installer, as the runtime user, so it lands in ~/.local/bin (already on PATH above). Pinned like the other tools, so a rebuild changes it only when this version is bumped. Bump it by editing CLAUDE_CODE_VERSION, not with `claude update`: the sandbox disables self-updates (DISABLE_AUTOUPDATER below) because a container restart throws away anything a running copy writes.
-ARG CLAUDE_CODE_VERSION=2.1.333
+ARG CLAUDE_CODE_VERSION=2.1.340
 RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}"
 
 # Settings, credentials and session history live in ~/.claude, which opencode.container bind-mounts from ~/agents so a sign-in survives the restarts that recreate the container. CLAUDE_CONFIG_DIR points the whole config there, so ~/.claude.json lands in that mount too.
