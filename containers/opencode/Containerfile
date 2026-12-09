@@ -175,13 +175,13 @@ RUN curl -fsSL -o /tmp/jdk.tar.gz "${JDK_URL}" \
 ENV JAVA_HOME=/opt/java/jdk
 ENV PATH="/opt/java/jdk/bin:${PATH}"
 
-# Node.js, which REA runs on. REA 7.0.0 accepts Node 22.23.4+, 24.22.1+ or 26.12.1+, and Node 26.14.0 is the current LTS. The tarball is pinned by SHA-256 from nodejs.org's SHASUMS256.txt. Bun is not used for REA: the pinned Bun 1.4.5 reports Node.js 26.3.0 compatibility, which REA refuses. Bun 1.4.6 passes that check and gives the same results, but only as a canary. Switch to Bun once a stable release of 1.4.6 or later is pinned above.
+# Node.js, which REA runs on. REA 7.0.0 accepts Node 22.23.4+, 24.22.1+ or 26.12.1+, and Node 26.15.0 is the current LTS. The tarball is pinned by SHA-256 from nodejs.org's SHASUMS256.txt. Bun is not used for REA: the pinned Bun 1.4.5 reports Node.js 26.3.0 compatibility, which REA refuses. Bun 1.4.6 passes that check and gives the same results, but only as a canary. Switch to Bun once a stable release of 1.4.6 or later is pinned above.
 # libatomic1 is the one shared library Node's Linux binary needs that the base image lacks.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libatomic1 \
  && rm -rf /var/lib/apt/lists/*
-ARG NODE_VERSION=26.14.0
-ARG NODE_SHA256=9d71dc178e15eb59247e7acfc863b1ad501d0c8feffbec81ff775d43cfb0e8f1
+ARG NODE_VERSION=26.15.0
+ARG NODE_SHA256=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
 RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
  && mkdir -p /opt/node \
