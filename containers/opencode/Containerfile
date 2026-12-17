@@ -26,7 +26,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o 
  && rm -rf /var/lib/apt/lists/*
 
 # Luau tooling: luau, luau-analyze, luau-ast and luau-compile.
-ARG LUAU_VERSION=0.749
+ARG LUAU_VERSION=0.750
 RUN curl -fsSL -o /tmp/luau.zip "https://github.com/luau-lang/luau/releases/download/${LUAU_VERSION}/luau-ubuntu.zip" \
  && unzip -q /tmp/luau.zip -d /usr/local/bin \
  && chmod +x /usr/local/bin/luau* \
@@ -175,13 +175,13 @@ RUN curl -fsSL -o /tmp/jdk.tar.gz "${JDK_URL}" \
 ENV JAVA_HOME=/opt/java/jdk
 ENV PATH="/opt/java/jdk/bin:${PATH}"
 
-# Node.js, which REA runs on. REA 7.0.0 accepts Node 22.23.4+, 24.22.1+ or 26.12.1+, and Node 26.15.0 is the current LTS. The tarball is pinned by SHA-256 from nodejs.org's SHASUMS256.txt. Bun is not used for REA: the pinned Bun 1.4.5 reports Node.js 26.3.0 compatibility, which REA refuses. Bun 1.4.6 passes that check and gives the same results, but only as a canary. Switch to Bun once a stable release of 1.4.6 or later is pinned above.
+# Node.js, which REA runs on. REA 7.2.0 accepts Node 22.23.4+, 24.22.1+ or 26.12.1+, and Node 26.15.1 is the current LTS. The tarball is pinned by SHA-256 from nodejs.org's SHASUMS256.txt. Bun is not used for REA: the pinned Bun 1.4.5 reports Node.js 26.3.0 compatibility, which REA refuses. Bun 1.4.6 passes that check and gives the same results, but only as a canary. Switch to Bun once a stable release of 1.4.6 or later is pinned above.
 # libatomic1 is the one shared library Node's Linux binary needs that the base image lacks.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libatomic1 \
  && rm -rf /var/lib/apt/lists/*
-ARG NODE_VERSION=26.15.0
-ARG NODE_SHA256=8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6
+ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
 RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
  && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
  && mkdir -p /opt/node \
@@ -191,7 +191,7 @@ RUN curl -fsSL -o /tmp/node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/nod
 ENV PATH="/opt/node/bin:${PATH}"
 
 # REA, the reverse-engineering MCP server, from npm with its shrinkwrap, so the dependency tree is exact. --ignore-scripts keeps lifecycle scripts off, as REA's own updater does: the Frida package's install script builds a binding for runtime instrumentation, which this image does not use. Frida is an optional dependency, and its deprecated prebuild-install is what npm warns about; REA's docs say that warning is expected and harmless. The update notice is off so the build log does not carry npm's self-upgrade advice.
-ARG REA_VERSION=7.0.0
+ARG REA_VERSION=7.2.0
 ENV PATH="/opt/rea/bin:${PATH}"
 RUN NPM_CONFIG_UPDATE_NOTIFIER=false npm install -g --prefix /opt/rea --ignore-scripts "rea-agents@${REA_VERSION}" \
  && chmod -R a+rX /opt/rea \
@@ -237,7 +237,7 @@ RUN set -eux; \
     zig version
 
 # Claude Code, from Anthropic's native installer, as the runtime user, so it lands in ~/.local/bin (already on PATH above). Pinned like the other tools, so a rebuild changes it only when this version is bumped. Bump it by editing CLAUDE_CODE_VERSION, not with `claude update`: the sandbox disables self-updates (DISABLE_AUTOUPDATER below) because a container restart throws away anything a running copy writes.
-ARG CLAUDE_CODE_VERSION=2.1.340
+ARG CLAUDE_CODE_VERSION=2.1.351
 RUN curl -fsSL https://claude.ai/install.sh | bash -s "${CLAUDE_CODE_VERSION}"
 
 # Settings, credentials and session history live in ~/.claude, which opencode.container bind-mounts from ~/agents so a sign-in survives the restarts that recreate the container. CLAUDE_CONFIG_DIR points the whole config there, so ~/.claude.json lands in that mount too.
