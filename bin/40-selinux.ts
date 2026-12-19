@@ -61,7 +61,6 @@ for await (const p of new Bun.Glob("*/*/bin/bitcoind").scan({ cwd: "/home/heliod
 const BITCOIND = bitcoinds.toSorted().at(-1) ?? ""
 if (BITCOIND) await labelFile(BITCOIND, "bin_t", "/home/heliodex/bitcoin/[^/]*/bin/bitcoind")
 
-await labelFile("/home/heliodex/.bun/bin/bun", "bin_t")
 await labelFile("/home/heliodex/urbit/urbit", "bin_t")
 await labelFile("/home/heliodex/lightning/lnd", "bin_t")
 await labelFile("/home/heliodex/albyhub/bin/albyhub", "bin_t")
@@ -153,7 +152,7 @@ for await (const name of new Bun.Glob("*").scan({ cwd: "/var/www", onlyFiles: fa
 }
 
 console.log("\n== result ==")
-for (const f of [BITCOIND, "/usr/local/bin/caddy", "/home/heliodex/.bun/bin/bun", "/home/heliodex/urbit/urbit"]) {
+for (const f of [BITCOIND, "/usr/local/bin/caddy", "/home/heliodex/urbit/urbit"]) {
 	if (!f) continue
 	console.log(`  ${label(f, 52)} ${await typeOf(f)}`)
 }
