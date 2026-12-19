@@ -18,7 +18,7 @@ if [ ! -r "$PASS_FILE" ]; then
 	exit 0
 fi
 
-BUN=/home/heliodex/.bun/bin/bun
+BUN=/usr/bin/bun
 if [ ! -x "$BUN" ]; then
 	echo "mc-stop: bun not found at $BUN" >&2
 	exit 0
