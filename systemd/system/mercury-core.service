@@ -12,11 +12,13 @@ Type=simple
 User=mercury
 Group=mercury
 WorkingDirectory=/home/mercury/MercuryCore/Site
-ExecStart=/home/heliodex/.bun/bin/bun ./build/index.js
+ExecStart=/usr/bin/bun ./build/index.js
 Environment=NODE_ENV=production
 Environment=HOST=0.0.0.0
 EnvironmentFile=-/home/mercury/MercuryCore/Site/.env
 
+# bun comes from /usr/bin, not the home directory. That copy is root-owned, world-executable and labelled bin_t, so the service needs no ACLs on /home/heliodex and no SELinux relabelling, and an upgrade of the user's own bun cannot break it.
+#
 # The app is the Site/ subdirectory. The repository root holds the polyglot source - mercury.core.ts, the Economy service, compose.yml - and is not what gets executed. pm2 recorded:
 #   pm_cwd      /home/mercury/MercuryCore/Site
 #   pm_exec_path <bun>
