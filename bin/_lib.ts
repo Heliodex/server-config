@@ -14,7 +14,7 @@ export const REPO = `${import.meta.dir}/..`
  * Be root, or become root.
  *
  * The shell scripts required `sudo bash bin/x.sh`, which fails quietly in
- * a different way: `sudo` resets PATH, and Bun lives in ~/.bun/bin. This
+ * a different way: `sudo` resets PATH, which may not include the user's Bun. This
  * re-runs itself through sudo with the absolute path to Bun, so
  * `bun bin/40-selinux.ts` is enough and the PATH problem cannot happen.
  */
